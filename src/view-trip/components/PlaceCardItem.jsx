@@ -1,18 +1,30 @@
-import { Link } from 'react-router-dom'
+import { MapPinned } from "lucide-react";
 
-function PlaceCardItem({place}) {
+function PlaceCardItem({ place }) {
+  const placeName = place?.placeName || "Suggested place";
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(placeName)}`;
+
   return (
-    <Link to={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place?.placeName || '')} target='_blank'>
-
-    <div className='border rounded-xl p-3 mt-2 flex gap-5 hover:scale-105 transition-all hover:shadow-sm'>
-        <img src='/placeholder.jpg' alt={place?.placeName || 'Place'} className='flex gap-5 w-[130px] h-[100px] rounded-xl object-cover' />
-        <div className='my-2'>
-            <h2 className='font-bold text-lg '>{place.placeName}</h2>
-            <p className='text-sm text-gray-400'>{place.placeDetails}</p>
-        </div>
-    </div>
-    </Link>
-  )
+    <a
+      href={mapsUrl}
+      target="_blank"
+      rel="noreferrer"
+      className="flex h-full gap-4 rounded-lg border bg-background p-3 transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      aria-label={`Find ${placeName} on Google Maps`}
+    >
+      <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary/10 via-muted to-accent text-primary">
+        <MapPinned className="h-6 w-6" aria-hidden="true" />
+      </span>
+      <div className="min-w-0 self-center">
+        <h4 className="font-medium">{placeName}</h4>
+        {place?.placeDetails && (
+          <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground">
+            {place.placeDetails}
+          </p>
+        )}
+      </div>
+    </a>
+  );
 }
 
-export default PlaceCardItem
+export default PlaceCardItem;

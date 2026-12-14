@@ -1,244 +1,232 @@
-import { useState } from 'react'
-import { Input } from "@/components/ui/input"
-import { SelectBudgetOptions, SelectTravelsList } from '@/constants/Options';
-import { Button } from '@/components/ui/button';
-import { toast } from 'sonner';
-import { generateTrip } from '@/service/TripApi';
-import { FcGoogle } from "react-icons/fc";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { useGoogleLogin } from '@react-oauth/google';
-import axios from 'axios';
-import { doc, setDoc } from "firebase/firestore"
-import { db } from "@/service/FirebaseConfig"
-import { AiOutlineLoading3Quarters } from "react-icons/ai";
-import { useNavigate } from 'react-router-dom';
+import { useState } from "react";
+import { ArrowRight, LoaderCircle, MapPin } from "lucide-react";
+import { doc, setDoc } from "firebase/firestore";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { SelectBudgetOptions, SelectTravelsList } from "@/constants/Options";
+import { db } from "@/service/FirebaseConfig";
+import { generateTrip } from "@/service/TripApi";
 
 function CreateTrip() {
   const [formData, setFormData] = useState({
-    location: '',
-    noOfDays: '',
-    budget: '',
-    traveler: ''
+    location: "",
+    noOfDays: "",
+    budget: "",
+    traveler: "",
   });
-  const [openDialog, setOpenDialog] = useState(false);
   const [loading, setLoading] = useState(false);
-
   const navigate = useNavigate();
 
   const handleInputChange = (name, value) => {
-    setFormData({
-      ...formData,
-      [name]: value
-    });
+    setFormData((current) => ({ ...current, [name]: value }));
   };
 
-  const login = useGoogleLogin({
-    onSuccess: (codeResp) => getUserProfile(codeResp),
-    onError: (error) => {
-      console.log(error);
-      toast.error('Google login failed');
-    }
-  });
-
-  const OnGenerateTrip = async () => {
-    const user = localStorage.getItem('user');
-    if (!user) {
-      setOpenDialog(true);
+  const saveTrip = async (tripData) => {
+    const user = JSON.parse(localStorage.getItem("user"));
+    if (!user?.email) {
+      navigate("/login", { replace: true });
       return;
     }
 
-    const { noOfDays, budget, location, traveler } = formData;
+    const docId = Date.now().toString();
+    await setDoc(doc(db, "AITrips", docId), {
+      userSelection: {
+        ...formData,
+        location: { label: formData.location.trim() },
+        noOfDays: Number(formData.noOfDays),
+      },
+      tripData,
+      userEmail: user.email,
+      userName: user.name,
+      id: docId,
+      createdAt: new Date().toISOString(),
+    });
 
-    if (!location.trim() || !budget || !traveler || !noOfDays || Number(noOfDays) < 1 || Number(noOfDays) > 10) {
-      toast.error('Please fill all details correctly. Days should be between 1-10.');
+    toast.success("Your trip is ready.");
+    navigate(`/view-trip/${docId}`);
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    const days = Number(formData.noOfDays);
+
+    if (
+      !formData.location.trim() ||
+      !Number.isInteger(days) ||
+      days < 1 ||
+      days > 10 ||
+      !formData.budget ||
+      !formData.traveler
+    ) {
+      toast.error("Choose a destination, 1–10 days, a budget, and a travel group.");
+      return;
+    }
+
+    if (!localStorage.getItem("user")) {
+      navigate("/login", { replace: true });
       return;
     }
 
     setLoading(true);
-
     try {
       const { data } = await generateTrip({
         ...formData,
-        location: location.trim(),
-        noOfDays: Number(noOfDays)
+        location: formData.location.trim(),
+        noOfDays: days,
       });
-      await SaveAiTrip(data);
-
+      await saveTrip(data);
     } catch (error) {
-      console.error("Error generating trip:", error);
-      toast.error(error.response?.data?.error || "Unable to generate your trip. Please try again.");
-      setLoading(false);
-    }
-  };
-
-  const SaveAiTrip = async (tripData) => {
-    try {
-      const user = JSON.parse(localStorage.getItem('user'));
-      const docId = Date.now().toString();
-
-      await setDoc(doc(db, "AITrips", docId), {
-        userSelection: {
-          ...formData,
-          location: { label: formData.location.trim() }
-        },
-        tripData,
-        userEmail: user?.email,
-        userName: user?.name,
-        id: docId,
-        createdAt: new Date().toISOString()
-      });
-
-      toast.success('Trip generated successfully!');
-      navigate('/view-trip/' + docId);
-
-    } catch (error) {
-      console.error("Error saving trip data:", error);
-      toast.error("Failed to save trip. Please try again.");
+      console.error("Could not create trip:", error);
+      toast.error(
+        error.response?.data?.error || "Could not create your trip. Please try again."
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const getUserProfile = async (tokenInfo) => {
-    try {
-      const response = await axios.get(
-        `https://www.googleapis.com/oauth2/v1/userinfo?access_token=${tokenInfo.access_token}`,
-        {
-          headers: {
-            Authorization: `Bearer ${tokenInfo.access_token}`,
-            Accept: 'application/json'
-          }
-        }
-      );
-
-      localStorage.setItem('user', JSON.stringify(response.data));
-      setOpenDialog(false);
-      toast.success('Login successful!');
-
-      OnGenerateTrip();
-
-    } catch (error) {
-      console.error('Error fetching user profile:', error);
-      toast.error('Failed to fetch user profile');
-    }
-  };
-
   return (
-    <div className='sm:px-10 md:px-32 lg:px-56 xl:px-10 px-5 mt-10'>
-      <h2 className='font-inter font-bold text-3xl'>Tell us your travel preferences</h2>
-      <p className='mt-3 text-xl text-gray-700'>
-        Just provide some basic information, and our trip planner will generate a customized itinerary
-      </p>
-
-      <div className='mt-20 flex flex-col gap-10'>
-        <div>
-          <h2 className='text-xl my-3 font-medium'>What is your destination?</h2>
-          <Input
-            placeholder="Enter your destination (e.g., Mumbai, Paris, Tokyo)"
-            onChange={(e) => handleInputChange('location', e.target.value)}
-            value={formData.location}
-            type="text"
-          />
+    <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+      <header className="mb-8">
+        <div className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-sm text-muted-foreground">
+          <MapPin className="h-4 w-4" aria-hidden="true" />
+          Your next trip
         </div>
+        <h1 className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">
+          Plan a trip that feels like yours
+        </h1>
+        <p className="mt-3 max-w-2xl text-muted-foreground">
+          Share a few preferences and get a personalized itinerary, hotel ideas, and places to explore.
+        </p>
+      </header>
 
-        <div>
-          <h2 className='text-xl my-3 font-medium'>How many days?</h2>
-          <Input
-            placeholder="Ex: 3"
-            onChange={(e) => handleInputChange('noOfDays', e.target.value)}
-            value={formData.noOfDays}
-            type="number"
-            min="1"
-            max="10"
-          />
-          <p className='text-sm text-gray-500 mt-1'>1-10 days</p>
-        </div>
-      </div>
-
-      <div>
-        <h2 className='text-xl my-3 font-medium'>Traveling with?</h2>
-        <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-5'>
-          {SelectTravelsList.map((item, index) => (
-            <div
-              key={index}
-              onClick={() => handleInputChange('traveler', item.title)}
-              className={`p-4 border cursor-pointer rounded-lg hover:shadow-lg transition-shadow ${
-                formData.traveler === item.title ? 'shadow-lg border-black bg-blue-50' : ''
-              }`}
-            >
-              <div className='text-2xl'>{item.icon}</div>
-              <h2 className='font-bold text-lg mt-2'>{item.title}</h2>
-              <p className='text-sm text-gray-500 mt-1'>{item.desc}</p>
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <section className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="space-y-2 sm:col-span-2">
+              <label htmlFor="destination" className="text-sm font-medium">
+                Where would you like to go?
+              </label>
+              <Input
+                id="destination"
+                placeholder="City or destination"
+                value={formData.location}
+                onChange={(event) => handleInputChange("location", event.target.value)}
+                disabled={loading}
+                autoComplete="address-level2"
+                required
+              />
             </div>
-          ))}
-        </div>
-      </div>
 
-      <div>
-        <h2 className='text-xl my-3 font-medium'>Budget?</h2>
-        <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-5'>
-          {SelectBudgetOptions.map((item, index) => (
-            <div
-              key={index}
-              onClick={() => handleInputChange('budget', item.title)}
-              className={`p-4 border cursor-pointer rounded-lg hover:shadow-lg transition-shadow ${
-                formData.budget === item.title ? 'shadow-lg border-black bg-blue-50' : ''
-              }`}
-            >
-              <div className='text-2xl'>{item.icon}</div>
-              <h2 className='font-bold text-lg mt-2'>{item.title}</h2>
-              <p className='text-sm text-gray-500 mt-1'>{item.desc}</p>
+            <div className="space-y-2">
+              <label htmlFor="trip-days" className="text-sm font-medium">
+                How many days?
+              </label>
+              <Input
+                id="trip-days"
+                type="number"
+                min="1"
+                max="10"
+                step="1"
+                placeholder="1–10 days"
+                value={formData.noOfDays}
+                onChange={(event) => handleInputChange("noOfDays", event.target.value)}
+                disabled={loading}
+                required
+              />
+              <p className="text-xs text-muted-foreground">Choose between 1 and 10 days.</p>
             </div>
-          ))}
-        </div>
-      </div>
+          </div>
+        </section>
 
-      <div className='mt-10 mb-10 flex justify-end'>
-        <Button
-          onClick={OnGenerateTrip}
-          disabled={loading}
-          className="px-8 py-2 text-lg bg-blue-600 hover:bg-blue-700"
-        >
-          {loading ? (
-            <>
-              <AiOutlineLoading3Quarters className='h-5 w-5 animate-spin mr-2' />
-              Generating Trip...
-            </>
-          ) : (
-            "Generate Trip"
-          )}
-        </Button>
-      </div>
-
-      <Dialog open={openDialog} onOpenChange={setOpenDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Sign In Required</DialogTitle>
-            <DialogDescription>
-              <div className="flex flex-col items-center text-center">
-                <img src="/logo.svg" alt="Logo" className="h-12 w-12 mb-4" />
-                <h2 className='font-bold text-lg mt-4'>Sign In with Google</h2>
-                <p className="mt-2">Sign in to generate your personalized trip itinerary</p>
-                <Button
-                  onClick={login}
-                  className="w-full mt-5 flex gap-2 items-center justify-center"
+        <section className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+          <div>
+            <h2 className="font-semibold">Who is traveling?</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Choose the group that best describes your trip.</p>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {SelectTravelsList.map((item) => {
+              const selected = formData.traveler === item.title;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={loading}
+                  onClick={() => handleInputChange("traveler", item.title)}
+                  className={`rounded-lg border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 ${
+                    selected
+                      ? "border-primary bg-accent text-accent-foreground"
+                      : "bg-background hover:bg-accent/50"
+                  }`}
                 >
-                  <FcGoogle className='h-5 w-5' />
-                  Sign In with Google
-                </Button>
-              </div>
-            </DialogDescription>
-          </DialogHeader>
-        </DialogContent>
-      </Dialog>
-    </div>
-  )
+                  <span className="text-xl" aria-hidden="true">{item.icon}</span>
+                  <span className="mt-2 block font-medium">{item.title}</span>
+                  <span className="mt-1 block text-sm text-muted-foreground">{item.desc}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+          <div>
+            <h2 className="font-semibold">What is your budget?</h2>
+            <p className="mt-1 text-sm text-muted-foreground">This helps us tailor your hotel and activity suggestions.</p>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {SelectBudgetOptions.map((item) => {
+              const selected = formData.budget === item.title;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={loading}
+                  onClick={() => handleInputChange("budget", item.title)}
+                  className={`rounded-lg border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 ${
+                    selected
+                      ? "border-primary bg-accent text-accent-foreground"
+                      : "bg-background hover:bg-accent/50"
+                  }`}
+                >
+                  <span className="text-xl" aria-hidden="true">{item.icon}</span>
+                  <span className="mt-2 block font-medium">{item.title}</span>
+                  <span className="mt-1 block text-sm text-muted-foreground">{item.desc}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => navigate("/")}
+            disabled={loading}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={loading} className="gap-2">
+            {loading ? (
+              <>
+                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Creating your trip…
+              </>
+            ) : (
+              <>
+                Generate my trip
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </>
+            )}
+          </Button>
+        </div>
+      </form>
+    </main>
+  );
 }
 
-export default CreateTrip
+export default CreateTrip;

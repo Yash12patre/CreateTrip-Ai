@@ -1,22 +1,27 @@
-import HotelCardItem from './HotelCardItem'
+import HotelCardItem from "./HotelCardItem";
 
 function Hotels({ trip }) {
   const hotels = trip?.tripData?.hotels;
 
   return (
-    <div>
-      <h2 className='font-bold text-2xl my-5'>Hotel Recommendations</h2>
+    <section className="mt-8">
+      <div className="mb-4">
+        <p className="text-sm font-medium text-primary">Stay</p>
+        <h2 className="mt-1 text-2xl font-semibold tracking-tight">Hotel recommendations</h2>
+      </div>
       {Array.isArray(hotels) && hotels.length > 0 ? (
-        <div className='grid grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-4'>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {hotels.map((hotel, index) => (
             <HotelCardItem key={`${hotel.hotelName}-${index}`} hotel={hotel} />
           ))}
         </div>
       ) : (
-        <p className="text-gray-500">No hotel recommendations available.</p>
+        <div className="rounded-xl border border-dashed bg-card p-5 text-sm text-muted-foreground">
+          No hotel recommendations available for this trip.
+        </div>
       )}
-    </div>
-  )
+    </section>
+  );
 }
 
-export default Hotels
+export default Hotels;
