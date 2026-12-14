@@ -24,7 +24,7 @@ CreateTrip AI is a React/Vite travel planner. The browser handles the UI, Google
    npm run dev
    ```
 
-Vite runs at `http://localhost:5173` and proxies `/api` requests to the local backend at `http://localhost:3001`. Netlify routes `/api/trips/generate` to the server-side function in `netlify/functions/`.
+Vite runs at `http://localhost:5173` and proxies local `/api` requests to the Express backend at `http://localhost:3001`. Production builds call the Netlify Function at `/.netlify/functions/trips-generate` directly.
 
 Set `GEMINI_API_KEY` in `.env.local` for local development and in Netlify's environment variables for deployed Functions. Create a Gemini key in [Google AI Studio](https://aistudio.google.com/apikey). `GEMINI_MODEL` is optional and defaults to `gemini-3.5-flash-lite`. Do not prefix the Gemini key with `VITE_`; Vite exposes `VITE_` variables to browser code.
 

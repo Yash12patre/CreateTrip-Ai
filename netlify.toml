@@ -4,11 +4,6 @@
   functions = "netlify/functions"
 
 [[redirects]]
-  from = "/api/trips/generate"
-  to = "/.netlify/functions/trips-generate"
-  status = 200
-
-[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
