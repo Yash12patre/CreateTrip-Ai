@@ -1,6 +1,6 @@
 import { db } from '@/service/FirebaseConfig';
 import { doc, getDoc } from 'firebase/firestore';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import InfoSection from '../components/InfoSection';
@@ -10,40 +10,38 @@ import PlacesToVisit from '../components/PlacesToVisit';
 const Viewtrip = () => {
     const { tripId } = useParams();
 
-    const [trip, setTrip] = useState([]);
+    const [trip, setTrip] = useState(null);
+    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        tripId&&GetTripData();
+        const getTripData = async () => {
+            try {
+                const docSnap = await getDoc(doc(db, 'AITrips', tripId));
+                if (docSnap.exists()) {
+                    setTrip(docSnap.data());
+                } else {
+                    toast.error("Trip not found");
+                }
+            } catch (error) {
+                console.error("Could not load trip:", error);
+                toast.error("Could not load this trip. Please try again.");
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        if (tripId) getTripData();
     }, [tripId]);
 
-    const GetTripData = async () => {
-        
-
-            const docRef = doc(db ,'AITrips', tripId );
-            const docSnap = await getDoc(docRef);
-
-            if (docSnap.exists()) {
-                console.log("Document :", docSnap.data());
-                setTrip(docSnap.data());
-            
-            } else {
-                toast.error("Trip not found");
-                console.log("No Such Document")
-
-                
-            }
-        }
-        
-        
         return (
             <div className='p-10 md:px-20 lg:px-44 xl:px-56'>
-            <InfoSection trip={trip} />
-
-
-            <Hotels trip={trip}/>
-
-
-            <PlacesToVisit trip={trip}/>
+            {loading ? <p className="text-gray-500">Loading trip...</p> : trip && (
+                <>
+                    <InfoSection trip={trip} />
+                    <Hotels trip={trip}/>
+                    <PlacesToVisit trip={trip}/>
+                </>
+            )}
         </div>
     );
 };
